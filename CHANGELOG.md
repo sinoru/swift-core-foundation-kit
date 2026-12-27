@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-28
+
+### Added
+
+- `borrowingForEach(_:)` on `CoreFoundationValue.ArrayView` and `DictionaryView`, a walk that
+  hands each element over borrowed from the collection rather than as a value that owns it.
+  Nothing is claimed to be handed over or released afterwards, the walk ends where the closure
+  throws, and a dictionary of 64 pairs or fewer is walked without allocating. For collections
+  CoreFoundation owns, next to the sequence: an array of 16 is walked in over a quarter less
+  work and one of 64 in under half of it, a dictionary of 16 in half, and making a Swift string
+  out of each of 64 strings too long for a tagged pointer takes an eighth less.
+- `CoreFoundationValue.Borrowed`, what such a walk hands over: the cases of
+  `CoreFoundationValue`, with an object carried as a `Borrowed.Object` — reached through
+  `withObject(_:)`, which throws what its closure does as the type it was thrown as, and a
+  number read through `value` — and a collection as a `Borrowed.ArrayView` or
+  `Borrowed.DictionaryView` that borrows its own elements in turn. None of them can leave the
+  closure it was handed to: the compiler refuses to let one be returned, stored, or captured by
+  a closure that escapes.
+
+### Changed
+
+- The package builds itself with the experimental `Lifetimes` feature, which is what lets a
+  borrowed value say what it borrows from. A package that depends on this one does not have to
+  ask for it.
+
 ## [1.0.0] - 2026-10-06
 
 ### Added
@@ -99,7 +124,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Support for macOS 12, Mac Catalyst 15, iOS 15, tvOS 15, watchOS 8, and visionOS 1, with
   Swift 6.2 or later. The package is for Apple platforms alone.
 
-[unreleased]: https://github.com/sinoru/swift-core-foundation-kit/compare/v1.0.0...HEAD
+[unreleased]: https://github.com/sinoru/swift-core-foundation-kit/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/sinoru/swift-core-foundation-kit/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/sinoru/swift-core-foundation-kit/compare/v0.1.0...v1.0.0
 [0.1.0]: https://github.com/sinoru/swift-core-foundation-kit/compare/v0.0.3...v0.1.0
 [0.0.3]: https://github.com/sinoru/swift-core-foundation-kit/compare/v0.0.2...v0.0.3

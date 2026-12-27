@@ -69,8 +69,24 @@ private func take(_ element: CoreFoundationValue, into sum: inout Int) {
     }
 }
 
-/// Registers the benchmarks that walk one array: through its view, and the two ways a reader
-/// walks an `NSArray` and tells each element apart without it.
+/// Takes a borrowed element as far as knowing which case it is, as an owned one is taken.
+@inline(__always)
+private func take(_ element: borrowing CoreFoundationValue.Borrowed, into sum: inout Int) {
+    switch element {
+    case .string: sum &+= 1
+    case .boolean: sum &+= 2
+    case .number: sum &+= 3
+    case .data: sum &+= 4
+    case .date: sum &+= 5
+    case .array: sum &+= 6
+    case .dictionary: sum &+= 7
+    case .other: sum &+= 8
+    }
+}
+
+/// Registers the benchmarks that walk one array: through its view as a sequence and by
+/// borrowing, and the two ways a reader walks an `NSArray` and tells each element apart without
+/// it.
 private func registerArrayBenchmarks(named name: String, makeArray: @escaping () -> CFArray) {
     Benchmark("Walk \(name)") { benchmark, array in
         for _ in benchmark.scaledIterations {
@@ -96,6 +112,34 @@ private func registerArrayBenchmarks(named name: String, makeArray: @escaping ()
                 for element in elements {
                     take(element, into: &sum)
                 }
+            }
+
+            blackHole(sum)
+        }
+    } setup: {
+        makeArray()
+    }
+
+    Benchmark("Walk \(name) by borrowing") { benchmark, array in
+        for _ in benchmark.scaledIterations {
+            var sum = 0
+
+            if case .array(let elements) = CoreFoundationValue(unchecked: array) {
+                elements.borrowingForEach { take($0, into: &sum) }
+            }
+
+            blackHole(sum)
+        }
+    } setup: {
+        makeArray()
+    }
+
+    Benchmark("Walk \(name) of unknown origin by borrowing") { benchmark, array in
+        for _ in benchmark.scaledIterations {
+            var sum = 0
+
+            if case .array(let elements)? = CoreFoundationValue(array) {
+                elements.borrowingForEach { take($0, into: &sum) }
             }
 
             blackHole(sum)
@@ -142,8 +186,8 @@ private func registerArrayBenchmarks(named name: String, makeArray: @escaping ()
     }
 }
 
-/// Registers the benchmarks that walk one dictionary: through its view, and by the block
-/// enumeration a reader writes without it.
+/// Registers the benchmarks that walk one dictionary: through its view as a sequence and by
+/// borrowing, and by the block enumeration a reader writes without it.
 private func registerDictionaryBenchmarks(
     named name: String,
     makeDictionary: @escaping () -> CFDictionary,
@@ -182,6 +226,40 @@ private func registerDictionaryBenchmarks(
         makeDictionary()
     }
 
+    Benchmark("Walk \(name) by borrowing") { benchmark, dictionary in
+        for _ in benchmark.scaledIterations {
+            var sum = 0
+
+            if case .dictionary(let elements) = CoreFoundationValue(unchecked: dictionary) {
+                elements.borrowingForEach { key, value in
+                    take(key, into: &sum)
+                    take(value, into: &sum)
+                }
+            }
+
+            blackHole(sum)
+        }
+    } setup: {
+        makeDictionary()
+    }
+
+    Benchmark("Walk \(name) of unknown origin by borrowing") { benchmark, dictionary in
+        for _ in benchmark.scaledIterations {
+            var sum = 0
+
+            if case .dictionary(let elements)? = CoreFoundationValue(dictionary) {
+                elements.borrowingForEach { key, value in
+                    take(key, into: &sum)
+                    take(value, into: &sum)
+                }
+            }
+
+            blackHole(sum)
+        }
+    } setup: {
+        makeDictionary()
+    }
+
     Benchmark("Walk \(name) by block enumeration") { benchmark, dictionary in
         for _ in benchmark.scaledIterations {
             var sum = 0
@@ -200,6 +278,61 @@ private func registerDictionaryBenchmarks(
     }
 }
 
+/// How many strings the arrays that are bridged hold.
+private let bridgedStringCounts = [16, 64]
+
+/// An array of strings too long for a tagged pointer, which is what most stored strings are.
+///
+/// A string short enough is carried in the pointer itself, and claiming one is no work at all.
+/// One that is not is an object whose count is kept by CoreFoundation, reached by a message.
+private func makeArrayOfLongStrings(count: Int) -> CFArray {
+    NSArray(array: (0..<count).map { NSString(string: "the \($0)th element of the array") })
+}
+
+/// Registers the benchmarks that make a Swift string out of every element of an array: the
+/// work a reader does with a walk, which telling the elements apart alone does not show.
+///
+/// Through the sequence each element is claimed to be handed over and released once it has been
+/// bridged; by borrowing it is neither. The bridging is the same work in both, and is most of
+/// either number.
+private func registerStringBridgingBenchmarks(count: Int) {
+    Benchmark("Bridge an array of \(count) strings") { benchmark, array in
+        for _ in benchmark.scaledIterations {
+            var strings = [String]()
+            strings.reserveCapacity(count)
+
+            if case .array(let elements) = CoreFoundationValue(unchecked: array) {
+                for element in elements {
+                    if case .string(let string) = element { strings.append(string as String) }
+                }
+            }
+
+            blackHole(strings.count)
+        }
+    } setup: {
+        makeArrayOfLongStrings(count: count)
+    }
+
+    Benchmark("Bridge an array of \(count) strings by borrowing") { benchmark, array in
+        for _ in benchmark.scaledIterations {
+            var strings = [String]()
+            strings.reserveCapacity(count)
+
+            if case .array(let elements) = CoreFoundationValue(unchecked: array) {
+                elements.borrowingForEach { element in
+                    if case .string(let string) = element {
+                        strings.append(string.withObject { $0 as String })
+                    }
+                }
+            }
+
+            blackHole(strings.count)
+        }
+    } setup: {
+        makeArrayOfLongStrings(count: count)
+    }
+}
+
 /// What walking a collection costs, next to what a reader writes without its view.
 ///
 /// Each walk starts from the collection as an object, tells it apart, and tells every element
@@ -209,6 +342,10 @@ private func registerDictionaryBenchmarks(
 /// first directly and sends the second a message for everything it is asked, so neither number
 /// stands in for the other. A collection of unknown origin is measured beside each, for what
 /// asking every element's class about `_cfTypeID` adds.
+///
+/// A view is walked two ways, as a sequence and by borrowing. These walks only tell each element
+/// apart. What a reader goes on to make of an element is where owning it and borrowing it part
+/// furthest, and the strings bridged at the end are measured for that.
 func registerCollectionBenchmarks() {
     for count in elementCounts {
         registerArrayBenchmarks(named: "an array of \(count)") { makeArray(count: count) }
@@ -221,5 +358,9 @@ func registerCollectionBenchmarks() {
         registerDictionaryBenchmarks(named: "a bridged dictionary of \(count)") {
             makeBridgedDictionary(count: count)
         }
+    }
+
+    for count in bridgedStringCounts {
+        registerStringBridgingBenchmarks(count: count)
     }
 }

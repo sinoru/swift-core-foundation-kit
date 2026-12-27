@@ -33,7 +33,7 @@ Add the package to your `Package.swift`, and `CoreFoundationKit` to the target t
 dependencies: [
     .package(
         url: "https://github.com/sinoru/swift-core-foundation-kit.git",
-        from: "1.0.0"
+        from: "1.1.0"
     ),
 ]
 ```
@@ -114,6 +114,32 @@ case .dictionary(let elements):
     }
 ```
 
+The sequence hands over each element as a value that owns it: the element is claimed to be
+handed over and released when the reader is done with it. A reader that makes a value of its own
+out of every element needs neither, and `borrowingForEach(_:)` is the walk that does neither. It
+tells each element apart the same way and hands it over as a `CoreFoundationValue.Borrowed`,
+whose object is reached for the length of a call and whose collections are borrowed in turn:
+
+```swift
+case .dictionary(let elements):
+    var result = [String: Value](minimumCapacity: elements.count)
+
+    do throws(NotAValue) {
+        try elements.borrowingForEach { key, value throws(NotAValue) in
+            guard case .string(let key) = key else { throw NotAValue() }
+
+            result[key.withObject { $0 as String }] = try Value(value)
+        }
+    } catch {
+        return nil
+    }
+```
+
+A borrowed element cannot leave the closure it was handed to, and neither can anything it
+carries: the compiler refuses to let one be returned, stored, or captured by a closure that
+escapes. An object taken out of `withObject(_:)` is claimed as any reference is, and is the
+reader's to keep. The walk ends where the closure throws.
+
 A collection must not be mutated while it is being walked, which is what CoreFoundation asks of
 anything that walks one of its collections.
 
@@ -157,6 +183,17 @@ walks it is measured against do the same by hand over the `NSArray` or `NSDictio
 collection of unknown origin, and one bridged from Swift rather than owned by CoreFoundation,
 are measured beside each of these.
 
+A walk by borrowing, measured beside the sequence on macOS 27.3 and Swift 6.4.4:
+
+| | By borrowing | The sequence |
+| --- | --- | --- |
+| Walk an array of 4 / 16 / 64 | 613 / 1,908 / 7,631 | 681 / 2,611 / 18K |
+| Walk a dictionary of 4 / 16 / 64 | 1,265 / 3,478 / 13K | 1,762 / 6,881 / 20K |
+| Bridge an array of 16 / 64 strings | 22K / 83K | 25K / 96K |
+
+The strings bridged are too long for a tagged pointer, which is where claiming one is work at
+all; most of either number is the bridging itself.
+
 ## Platform Support
 
 The package supports macOS 12, Mac Catalyst 15, iOS 15, tvOS 15, watchOS 8, and visionOS 1 or
@@ -172,7 +209,10 @@ depends on it under a platform condition:
 )
 ```
 
-Building the package requires Swift 6.2 (Xcode 26) or later.
+Building the package requires Swift 6.2 (Xcode 26) or later. The package builds itself with the
+experimental `Lifetimes` feature, which is what lets `CoreFoundationValue.Borrowed` say what it
+borrows from; the standard library is built with it too, and a package that depends on this one
+does not have to ask for it.
 
 ### Running the benchmarks
 

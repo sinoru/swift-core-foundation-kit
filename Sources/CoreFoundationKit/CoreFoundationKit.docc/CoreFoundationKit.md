@@ -59,3 +59,4 @@ runtime is bridged to, and no other platform has one.
 
 - ``CoreFoundationValue/ArrayView``
 - ``CoreFoundationValue/DictionaryView``
+- ``CoreFoundationValue/Borrowed``

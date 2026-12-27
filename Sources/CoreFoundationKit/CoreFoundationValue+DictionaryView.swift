@@ -195,3 +195,40 @@ extension CoreFoundationValue.DictionaryView: Sequence {
         count
     }
 }
+
+extension CoreFoundationValue.DictionaryView {
+    /// Calls a closure with each key of the dictionary and its value, borrowed from the
+    /// dictionary.
+    ///
+    /// The sequence hands over a ``CoreFoundationValue`` for each key and each value, which
+    /// claims the object and releases it when the reader is done. A reader that builds a
+    /// dictionary of its own needs neither, and this is the walk that does neither: each is
+    /// told apart as it is for the sequence, and handed over as a
+    /// ``CoreFoundationValue/Borrowed`` that cannot leave the closure.
+    ///
+    /// ```swift
+    /// var result = [String: Value](minimumCapacity: elements.count)
+    ///
+    /// try elements.borrowingForEach { key, value throws(NotAValue) in
+    ///     guard case .string(let key) = key else { throw NotAValue() }
+    ///
+    ///     result[key.withObject { $0 as String }] = try Value(value)
+    /// }
+    /// ```
+    ///
+    /// The walk ends where `body` throws, which is how a reader stops one early. The pairs come
+    /// in the order the dictionary answered with them, which is no order to depend on.
+    ///
+    /// - Parameter body: A closure that takes a key and its value.
+    /// - Throws: What `body` throws.
+    @inlinable
+    @inline(__always)
+    public func borrowingForEach<Failure>(
+        _ body: (
+            _ key: borrowing CoreFoundationValue.Borrowed,
+            _ value: borrowing CoreFoundationValue.Borrowed
+        ) throws(Failure) -> Void
+    ) throws(Failure) where Failure: Error {
+        try CoreFoundationValue.Borrowed.forEach(in: base, checked: checksElements, body)
+    }
+}
