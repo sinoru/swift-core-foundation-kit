@@ -102,3 +102,20 @@ extension CoreFoundationValue.Number {
         }
     }
 }
+
+extension CoreFoundationValue.Borrowed.Object where Instance == CFNumber {
+    /// The value of the number, if one of the cases of ``CoreFoundationValue/Number`` holds it.
+    ///
+    /// The number is read as one that is owned is — the questions, and the order they are
+    /// asked in, are ``CoreFoundationValue/Number/init(_:)``'s to explain — and is not claimed
+    /// to be read.
+    ///
+    /// A property of the number rather than a second initializer of `Number`. An initializer
+    /// under any label would have left `Number.init`, written where nothing says which
+    /// argument it takes, standing for either.
+    @inlinable
+    @inline(__always)
+    public var value: CoreFoundationValue.Number? {
+        withObject { CoreFoundationValue.NumberView(base: $0).number() }
+    }
+}

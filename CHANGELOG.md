@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `borrowingForEach(_:)` on `CoreFoundationValue.ArrayView` and `DictionaryView`, a walk that
+  hands each element over borrowed from the collection rather than as a value that owns it.
+  Nothing is claimed to be handed over or released afterwards, the walk ends where the closure
+  throws, and a dictionary of 64 pairs or fewer is walked without allocating. For collections
+  CoreFoundation owns, next to the sequence: an array of 16 is walked in over a quarter less
+  work and one of 64 in under half of it, a dictionary of 16 in half, and making a Swift string
+  out of each of 64 strings too long for a tagged pointer takes an eighth less.
+- `CoreFoundationValue.Borrowed`, what such a walk hands over: the cases of
+  `CoreFoundationValue`, with an object carried as a `Borrowed.Object` — reached through
+  `withObject(_:)`, and a number read through `value` — and a collection as a
+  `Borrowed.ArrayView` or `Borrowed.DictionaryView` that borrows its own elements in turn. None
+  of them can leave the closure it was handed to: the compiler refuses to let one be returned,
+  stored, or captured by a closure that escapes.
+
+### Changed
+
+- The package builds itself with the experimental `Lifetimes` feature, which is what lets a
+  borrowed value say what it borrows from. A package that depends on this one does not have to
+  ask for it.
+
 ## [1.0.0] - 2026-10-06
 
 ### Added

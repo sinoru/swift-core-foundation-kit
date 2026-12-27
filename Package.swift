@@ -40,7 +40,15 @@ let package = Package(
     targets: [
         .target(
             name: "CoreFoundationKit",
-            swiftSettings: commonSwiftSettings,
+            // `Lifetimes` is what lets a value that borrows from a collection say so: the
+            // initializer of a type that cannot escape has to name what it depends on, and the
+            // attribute that names it is behind this feature. The standard library is built
+            // with it, and so is swift-foundation. It is asked for here alone: a module that
+            // uses what this one declares does not need it, and the tests are built without it
+            // to hold that.
+            swiftSettings: commonSwiftSettings + [
+                .enableExperimentalFeature("Lifetimes"),
+            ],
         ),
         .testTarget(
             name: "CoreFoundationKitTests",

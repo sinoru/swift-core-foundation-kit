@@ -103,3 +103,35 @@ extension CoreFoundationValue.ArrayView: Sequence {
         count
     }
 }
+
+extension CoreFoundationValue.ArrayView {
+    /// Calls a closure with each element of the array in order, borrowed from the array.
+    ///
+    /// The sequence hands over a ``CoreFoundationValue`` for each element, which claims the
+    /// element and releases it when the reader is done. A reader that makes a value of its own
+    /// out of each element needs neither, and this is the walk that does neither: the element
+    /// is told apart as it is for the sequence, and handed over as a
+    /// ``CoreFoundationValue/Borrowed`` that cannot leave the closure.
+    ///
+    /// ```swift
+    /// var strings = [String]()
+    ///
+    /// try elements.borrowingForEach { element throws(NotAString) in
+    ///     guard case .string(let string) = element else { throw NotAString() }
+    ///
+    ///     strings.append(string.withObject { $0 as String })
+    /// }
+    /// ```
+    ///
+    /// The walk ends where `body` throws, which is how a reader stops one early.
+    ///
+    /// - Parameter body: A closure that takes an element.
+    /// - Throws: What `body` throws.
+    @inlinable
+    @inline(__always)
+    public func borrowingForEach<Failure>(
+        _ body: (borrowing CoreFoundationValue.Borrowed) throws(Failure) -> Void
+    ) throws(Failure) where Failure: Error {
+        try CoreFoundationValue.Borrowed.forEach(in: base, checked: checksElements, body)
+    }
+}
