@@ -15,7 +15,6 @@ extension CoreFoundationValue.Borrowed {
     /// What ``CoreFoundationValue/ArrayView`` says of walking an array holds here: each element
     /// is told apart as it is reached, the way the array was, and the array must not be mutated
     /// while it is walked.
-    @safe
     public struct ArrayView: ~Escapable {
         /// The array this is a view of.
         public let base: Object<CFArray>
@@ -52,7 +51,7 @@ extension CoreFoundationValue.Borrowed {
         @inlinable
         @inline(__always)
         public func borrowingForEach<Failure>(
-            _ body: (borrowing CoreFoundationValue.Borrowed) throws(Failure) -> Void
+            _ body: (_ element: borrowing CoreFoundationValue.Borrowed) throws(Failure) -> Void
         ) throws(Failure) where Failure: Error {
             // What lends the array rethrows without a type, so the error is carried out of it
             // and thrown again as what it is.
@@ -93,7 +92,7 @@ extension CoreFoundationValue.Borrowed {
     static func forEach<Failure>(
         in array: CFArray,
         checked: Bool,
-        _ body: (borrowing CoreFoundationValue.Borrowed) throws(Failure) -> Void
+        _ body: (_ element: borrowing CoreFoundationValue.Borrowed) throws(Failure) -> Void
     ) throws(Failure) where Failure: Error {
         // The count is read once, as an iterator reads it.
         let count = (array as NSArray).count

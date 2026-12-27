@@ -329,9 +329,28 @@ struct CoreFoundationValueBorrowedTests {
         #expect(kept as String? == "kept past the walk")
     }
 
-    /// What the closure throws comes out of the call that handed it the object.
+    /// What the closure throws comes out of the call that handed it the object with its type,
+    /// so a walk that throws one type of error is stopped from inside the call.
     @Test
-    func rethrowsWhatTheClosureThrows() throws {
+    func stopsAWalkFromInsideTheCallThatHandsOverAnObject() throws {
+        let view = try #require(arrayView(NSArray(array: ["one", "two"])))
+        var visited = 0
+
+        #expect(throws: Stop()) {
+            try view.borrowingForEach { element throws(Stop) in
+                guard case .string(let string) = element else { return }
+
+                visited += 1
+
+                try string.withObject { _ throws(Stop) in throw Stop() }
+            }
+        }
+        #expect(visited == 1)
+    }
+
+    /// A closure that does not say what it throws has its error come out all the same.
+    @Test
+    func throwsWhatTheClosureThrows() throws {
         let view = try #require(arrayView(NSArray(array: ["one"])))
         var caught: (any Error)?
 

@@ -18,10 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   out of each of 64 strings too long for a tagged pointer takes an eighth less.
 - `CoreFoundationValue.Borrowed`, what such a walk hands over: the cases of
   `CoreFoundationValue`, with an object carried as a `Borrowed.Object` — reached through
-  `withObject(_:)`, and a number read through `value` — and a collection as a
-  `Borrowed.ArrayView` or `Borrowed.DictionaryView` that borrows its own elements in turn. None
-  of them can leave the closure it was handed to: the compiler refuses to let one be returned,
-  stored, or captured by a closure that escapes.
+  `withObject(_:)`, which throws what its closure does as the type it was thrown as, and a
+  number read through `value` — and a collection as a `Borrowed.ArrayView` or
+  `Borrowed.DictionaryView` that borrows its own elements in turn. None of them can leave the
+  closure it was handed to: the compiler refuses to let one be returned, stored, or captured by
+  a closure that escapes.
 
 ### Changed
 

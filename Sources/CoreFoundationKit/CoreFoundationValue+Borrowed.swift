@@ -85,24 +85,36 @@ extension CoreFoundationValue.Borrowed {
         /// that. Keeping it past the call claims it, which is safe and is the reader's to pay
         /// for.
         ///
-        /// The closure rethrows without a type, because what this is built on does:
-        /// `Unmanaged` has no way to lend a reference that carries one. Carrying the result out
-        /// as an optional instead was tried, and for a reader bridging an array of dates
-        /// measured as a seventh more work: `Date` is laid out at run time, and so is an
-        /// optional of one.
+        /// What `body` throws is thrown from here as the type it was thrown as, so a walk whose
+        /// closure throws one type of error can be stopped from inside the call. What this is
+        /// built on rethrows without a type — `Unmanaged` has no way to lend a reference that
+        /// carries one — so the error is given its type back where it is caught, which a call
+        /// that does not throw pays nothing for: bridging an array of strings, or of dates,
+        /// measured the same either way. A call that does throw pays for a box: the error is
+        /// put in one on its way out and taken out of it again, and one thrown by a closure
+        /// that does not say what it throws is put in two. Carrying the result out as an
+        /// optional instead was tried, and for a reader bridging an array of dates measured as
+        /// a seventh more work: `Date` is laid out at run time, and so is an optional of one.
         ///
         /// - Parameter body: A closure that takes the object.
         /// - Returns: What `body` returns.
+        /// - Throws: What `body` throws.
         @inlinable
         @inline(__always)
-        public func withObject<Result>(
-            _ body: (Instance) throws -> Result
-        ) rethrows -> Result {
+        public func withObject<Result, Failure>(
+            _ body: (_ object: Instance) throws(Failure) -> Result
+        ) throws(Failure) -> Result where Failure: Error {
             // What this depends on keeps the object alive for at least the length of the call,
             // which is the guarantee `_withUnsafeGuaranteedRef` asks its caller for. It is not a
             // public API, and is the one thing here to replace should the standard library take
             // it away.
-            try unsafe unmanaged._withUnsafeGuaranteedRef(body)
+            do {
+                return try unsafe unmanaged._withUnsafeGuaranteedRef(body)
+            } catch {
+                // Only `body` throws, and it throws a `Failure`: what lends the object rethrows
+                // without a type, so the error is given its type back where it is caught.
+                throw error as! Failure
+            }
         }
     }
 }
@@ -131,7 +143,7 @@ extension CoreFoundationValue.Borrowed {
         _ element: Unmanaged<AnyObject>,
         checked: Bool,
         of owner: AnyObject,
-        _ body: (borrowing CoreFoundationValue.Borrowed) throws(Failure) -> Result
+        _ body: (_ element: borrowing CoreFoundationValue.Borrowed) throws(Failure) -> Result
     ) throws(Failure) -> Result where Failure: Error {
         let typeID = unsafe element._withUnsafeGuaranteedRef {
             checked ? CoreFoundationValue.typeID(of: $0) : CFGetTypeID($0)

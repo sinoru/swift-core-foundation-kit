@@ -16,7 +16,6 @@ extension CoreFoundationValue.Borrowed {
     /// What ``CoreFoundationValue/DictionaryView`` says of walking a dictionary holds here: each
     /// key and value is told apart as it is reached, the way the dictionary was, in an order
     /// that is no order to depend on, and the dictionary must not be mutated while it is walked.
-    @safe
     public struct DictionaryView: ~Escapable {
         /// The dictionary this is a view of.
         public let base: Object<CFDictionary>

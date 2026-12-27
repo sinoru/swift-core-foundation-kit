@@ -130,7 +130,7 @@ extension CoreFoundationValue.ArrayView {
     @inlinable
     @inline(__always)
     public func borrowingForEach<Failure>(
-        _ body: (borrowing CoreFoundationValue.Borrowed) throws(Failure) -> Void
+        _ body: (_ element: borrowing CoreFoundationValue.Borrowed) throws(Failure) -> Void
     ) throws(Failure) where Failure: Error {
         try CoreFoundationValue.Borrowed.forEach(in: base, checked: checksElements, body)
     }
