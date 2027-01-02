@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2027-01-02
+
 ### Changed
 
 - Building the package requires Swift 6.3 (Xcode 26.4) or later. Swift 6.2 is no longer
@@ -140,7 +142,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Support for macOS 12, Mac Catalyst 15, iOS 15, tvOS 15, watchOS 8, and visionOS 1, with
   Swift 6.2 or later. The package is for Apple platforms alone.
 
-[unreleased]: https://github.com/sinoru/swift-core-foundation-kit/compare/v1.1.0...HEAD
+[unreleased]: https://github.com/sinoru/swift-core-foundation-kit/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/sinoru/swift-core-foundation-kit/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/sinoru/swift-core-foundation-kit/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/sinoru/swift-core-foundation-kit/compare/v0.1.0...v1.0.0
 [0.1.0]: https://github.com/sinoru/swift-core-foundation-kit/compare/v0.0.3...v0.1.0
