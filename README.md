@@ -190,9 +190,12 @@ A walk by borrowing, measured beside the sequence on macOS 27.3 and Swift 6.4.4:
 | Walk an array of 4 / 16 / 64 | 613 / 1,908 / 7,631 | 681 / 2,611 / 18K |
 | Walk a dictionary of 4 / 16 / 64 | 1,265 / 3,478 / 13K | 1,762 / 6,881 / 20K |
 | Bridge an array of 16 / 64 strings | 22K / 83K | 25K / 96K |
+| Read an array of 1 / 16 dictionaries | 20K / 278K | 23K / 340K |
 
 The strings bridged are too long for a tagged pointer, which is where claiming one is work at
-all; most of either number is the bridging itself.
+all; most of either number is the bridging itself. The dictionaries read are records of eight
+pairs, each borrowed in turn from the array that holds it, and the reader makes a value of its
+own out of everything in them.
 
 ## Platform Support
 
@@ -209,7 +212,7 @@ depends on it under a platform condition:
 )
 ```
 
-Building the package requires Swift 6.2 (Xcode 26) or later. The package builds itself with the
+Building the package requires Swift 6.3 (Xcode 26.4) or later. The package builds itself with the
 experimental `Lifetimes` feature, which is what lets `CoreFoundationValue.Borrowed` say what it
 borrows from; the standard library is built with it too, and a package that depends on this one
 does not have to ask for it.

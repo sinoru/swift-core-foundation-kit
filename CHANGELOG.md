@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Building the package requires Swift 6.3 (Xcode 26.4) or later. Swift 6.2 is no longer
+  supported: it has no `@inline(always)`, which a dictionary's walk by borrowing is now inlined
+  with.
+
+### Fixed
+
+- A dictionary's `borrowingForEach(_:)` is inlined into the reader that calls it however large
+  that reader is, for a dictionary and for one borrowed from inside another collection alike.
+  It was asked for with `@inline(__always)`, which the optimizer holds to only while the caller
+  or the walk is small. Under Swift 6.4 the walk of a dictionary called from inside a reader's
+  own closure was left out of line and reached that closure through a thunk for every pair: a
+  reader making a value of its own out of an array of 16 dictionaries measured as an eighth
+  more work by borrowing than through the sequences. It is over a sixth less now.
+
 ## [1.1.0] - 2026-12-28
 
 ### Added

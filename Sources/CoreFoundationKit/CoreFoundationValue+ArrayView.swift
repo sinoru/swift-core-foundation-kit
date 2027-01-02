@@ -132,6 +132,8 @@ extension CoreFoundationValue.ArrayView {
     public func borrowingForEach<Failure>(
         _ body: (_ element: borrowing CoreFoundationValue.Borrowed) throws(Failure) -> Void
     ) throws(Failure) where Failure: Error {
+        // Not `@inline(always)`, as a dictionary's walk is:
+        // `Borrowed.DictionaryView.borrowingForEach(_:)` says why.
         try CoreFoundationValue.Borrowed.forEach(in: base, checked: checksElements, body)
     }
 }

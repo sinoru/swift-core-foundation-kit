@@ -53,6 +53,9 @@ extension CoreFoundationValue.Borrowed {
         public func borrowingForEach<Failure>(
             _ body: (_ element: borrowing CoreFoundationValue.Borrowed) throws(Failure) -> Void
         ) throws(Failure) where Failure: Error {
+            // Not `@inline(always)`, as a dictionary's walk is:
+            // `Borrowed.DictionaryView.borrowingForEach(_:)` says why.
+            //
             // What lends the array rethrows without a type, so the error is carried out of it
             // and thrown again as what it is.
             var failure: Failure?
@@ -77,10 +80,10 @@ extension CoreFoundationValue.Borrowed {
 extension CoreFoundationValue.Borrowed {
     /// Calls a closure with each element of an array in order, borrowed from the array.
     ///
-    /// Inlined into whoever walks, along with what it calls, and not left to the optimizer.
-    /// This package's own benchmarks read the same either way. A reader in another module that
-    /// walks collections inside collections did not: the closure was reached through two thunks
-    /// for every element, which for an array of booleans measured as a sixth more work.
+    /// Marked to be inlined into whoever walks, along with what it calls. This package's own
+    /// benchmarks read the same without that. A reader in another module that walks collections
+    /// inside collections did not: the closure was reached through two thunks for every element,
+    /// which for an array of booleans measured as a sixth more work.
     ///
     /// - Parameters:
     ///   - array: The array to walk.

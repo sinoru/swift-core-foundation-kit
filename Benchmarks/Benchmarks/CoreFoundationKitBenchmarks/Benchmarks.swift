@@ -36,4 +36,5 @@ let benchmarks: @Sendable () -> Void = {
     registerClassificationBenchmarks()
     registerNumberBenchmarks()
     registerCollectionBenchmarks()
+    registerReaderBenchmarks()
 }
