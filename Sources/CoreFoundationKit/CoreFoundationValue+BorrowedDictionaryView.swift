@@ -50,14 +50,26 @@ extension CoreFoundationValue.Borrowed {
         ///
         /// - Parameter body: A closure that takes a key and its value.
         /// - Throws: What `body` throws.
-        @inlinable
-        @inline(__always)
+        @inline(always)
         public func borrowingForEach<Failure>(
             _ body: (
                 _ key: borrowing CoreFoundationValue.Borrowed,
                 _ value: borrowing CoreFoundationValue.Borrowed
             ) throws(Failure) -> Void
         ) throws(Failure) where Failure: Error {
+            // Inlined always, which `@inline(__always)` does not promise: the optimizer holds
+            // to that only while the caller or the walk is small, and this walk is called from
+            // inside a reader's own closure, itself inlined into the walk outside it, which is
+            // where the caller is largest. Left out of line there, it reaches `body` through a
+            // thunk for every pair. Under Swift 6.4 a reader making a value of its own out of
+            // an array of sixteen dictionaries measured as an eighth more work by borrowing
+            // than through the sequences, and as over a sixth less once this was inlined.
+            //
+            // An array's walk is small enough that `@inline(__always)` holds for it wherever it
+            // was measured, and it is left at that. Inlined always it made the reader it was
+            // inlined into larger for nothing: swift-property-list walked a stored array of a
+            // hundred numbers in a tenth more work.
+            //
             // What lends the dictionary rethrows without a type, so the error is carried out of
             // it and thrown again as what it is.
             var failure: Failure?
@@ -120,29 +132,19 @@ extension CoreFoundationValue.Borrowed {
             )
         }
 #else
-        // Before Swift 6.4 `withUnsafeTemporaryAllocation` is not marked safe to call, and
-        // before 6.3 it rethrows without a type, so the error is carried out of it and thrown
-        // again as what it is.
-        var failure: Failure?
-
-        unsafe withUnsafeTemporaryAllocation(
+        // Before Swift 6.4 `withUnsafeTemporaryAllocation` is not marked safe to call.
+        try unsafe withUnsafeTemporaryAllocation(
             of: UnsafeRawPointer?.self,
             capacity: count * 2
-        ) { storage in
-            do throws(Failure) {
-                try unsafe forEach(
-                    in: dictionary,
-                    count: count,
-                    readInto: storage,
-                    checked: checked,
-                    body
-                )
-            } catch {
-                failure = error
-            }
+        ) { storage throws(Failure) in
+            try unsafe forEach(
+                in: dictionary,
+                count: count,
+                readInto: storage,
+                checked: checked,
+                body
+            )
         }
-
-        if let failure { throw failure }
 #endif
     }
 

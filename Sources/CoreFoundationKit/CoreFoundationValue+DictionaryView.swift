@@ -221,14 +221,14 @@ extension CoreFoundationValue.DictionaryView {
     ///
     /// - Parameter body: A closure that takes a key and its value.
     /// - Throws: What `body` throws.
-    @inlinable
-    @inline(__always)
+    @inline(always)
     public func borrowingForEach<Failure>(
         _ body: (
             _ key: borrowing CoreFoundationValue.Borrowed,
             _ value: borrowing CoreFoundationValue.Borrowed
         ) throws(Failure) -> Void
     ) throws(Failure) where Failure: Error {
+        // Inlined always, as the walk of a borrowed dictionary is and for the reason it gives.
         try CoreFoundationValue.Borrowed.forEach(in: base, checked: checksElements, body)
     }
 }

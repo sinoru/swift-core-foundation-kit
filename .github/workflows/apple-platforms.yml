@@ -40,7 +40,7 @@ jobs:
     uses: sinoru/github-workflows/.github/workflows/apple-platforms.yml@main
     with:
       scheme: CoreFoundationKit
-      swift: '["6.2", "6.3", "6.4"]'
+      swift: '["6.3", "6.4"]'
       configurations: '["Debug", "Release"]'
       targets: |
         [
@@ -59,7 +59,7 @@ jobs:
   benchmarks-matrix:
     uses: sinoru/github-workflows/.github/workflows/matrix.yml@main
     with:
-      swift: '["6.2", "6.3", "6.4"]'
+      swift: '["6.3", "6.4"]'
       targets: '["arm64-apple-macosx"]'
 
   # `Benchmarks` is a package of its own, which nothing above opens, so this is the only place a
@@ -86,18 +86,9 @@ jobs:
       # case and the cases can be read against each other. The log gets everything the harness
       # prints; the summary gets it from the first heading on, which leaves out whatever SwiftPM
       # said on the way to building it.
-      #
-      # Up to Swift 6.2 the harness counts allocations through jemalloc, which it expects to find
-      # installed and a runner does not have. It is told to do without rather than given one:
-      # what this job is for is finding out that the benchmarks still build and run, and the
-      # other rows count allocations by a means of the harness's own. The variable is set here
-      # and not in `env`, because the harness asks whether it is set, not what it is set to.
       - name: Run benchmarks
         working-directory: Benchmarks
         run: |
           set -o pipefail
-          if [ "${{ matrix.swift }}" = "6.2" ]; then
-            export BENCHMARK_DISABLE_JEMALLOC=1
-          fi
           swift package benchmark --format markdown --no-progress --grouping metric | tee "$RUNNER_TEMP/benchmarks.md"
           sed -n '/^## Baseline/,$p' "$RUNNER_TEMP/benchmarks.md" >> "$GITHUB_STEP_SUMMARY"
